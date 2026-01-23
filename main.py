@@ -15,6 +15,7 @@ from agent import create_agent, chat
 from crafter import create_agent as create_crafter_agent, chat as crafter_chat
 import joblib
 import pandas as pd
+import sklearn
 
 
 # -------------------------
