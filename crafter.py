@@ -21,6 +21,9 @@ load_dotenv()
 # Firebase init
 # ---------------------------
 def init_firebase():
+
+    if firebase_admin._apps:
+        return firestore.client()
     
     service_json = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON")
 
