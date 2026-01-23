@@ -3,3 +3,9 @@ uvicorn
 firebase-admin
 python-dotenv
 pydantic
+python-dotenv 
+langchain 
+langchain-groq 
+langchain-core 
+langgraph 
+firebase
