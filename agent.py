@@ -20,9 +20,20 @@ load_dotenv()
 # ---------------------------
 # Firebase init
 # ---------------------------
-cred = credentials.Certificate("serviceAccountKey.json")
-firebase_admin.initialize_app(cred)
-db = firestore.client()
+def init_firebase():
+    
+    service_json = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON")
+
+    if not service_json:
+        raise Exception("Missing FIREBASE_SERVICE_ACCOUNT_JSON env var")
+
+        # service_json must be the full JSON content (string)
+    cred = credentials.Certificate(json.loads(service_json))
+    firebase_admin.initialize_app(cred)
+    return firestore.client()
+
+# Usage
+db = init_firebase()
 
 # ---------------------------
 # LLM
