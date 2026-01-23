@@ -11,6 +11,8 @@ import firebase_admin
 from firebase_admin import credentials, firestore, auth
 import json
 
+from agent import create_agent, chat
+
 
 # -------------------------
 # INIT
@@ -88,6 +90,10 @@ class NudgeCreate(BaseModel):
     severity: Literal["Low", "Medium", "High"] = "Low"
     trigger: Optional[str] = ""
     action: Optional[str] = ""
+
+
+class ChatMessage(BaseModel):
+    message: str
 
 
 # -------------------------
@@ -259,3 +265,21 @@ def list_nudges(limit: int = 10, uid: str = Depends(get_uid)):
         out.append(item)
 
     return {"count": len(out), "nudges": out}
+
+
+# =========================================================
+# ✅ CHAT / AGENT
+# =========================================================
+agent = create_agent()
+
+
+@app.post("/chat")
+def chat_endpoint(payload: ChatMessage, uid: str = Depends(get_uid)):
+    try:
+        response = chat(agent, uid, payload.message)
+        return {"message": response}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+
