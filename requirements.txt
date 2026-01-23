@@ -10,3 +10,4 @@ langchain-core
 langgraph 
 firebase
 joblib
+pandas
