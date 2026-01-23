@@ -135,36 +135,47 @@ def get_budget(user_id: str) -> str:
 
 @tool
 def get_latest_transactions(user_id: str, limit: int = 10) -> str:
-    """Fetch latest successful transactions (index-safe)."""
+    """Fetch latest successful transactions (index-safe) + total spent till now."""
     try:
         query = (
             db.collection("transactions")
             .where(filter=firestore.FieldFilter("userId", "==", user_id))
-            .limit(200)
+            .limit(200)   # keeping this for index safety
         )
 
         txns = []
+        total_spent = 0.0
+
         for doc in query.stream():
             d = doc.to_dict()
-
 
             dt = _safe_datetime(d.get("date"))
             if not dt:
                 continue
 
+            amt = float(d.get("amount", 0) or 0)
+
+            # Add to total spent
+            total_spent += amt
+
             txns.append({
-                "amount": float(d.get("amount", "0") or "0"),
+                "amount": amt,
                 "category": d.get("category", "Unknown"),
                 "receiver": d.get("receiver", ""),
                 "date": dt.strftime("%Y-%m-%d %H:%M"),
                 "_sort": dt.timestamp()
             })
 
+        # Sort and cut latest
         txns.sort(key=lambda x: x["_sort"], reverse=True)
         for t in txns:
             t.pop("_sort", None)
 
-        return json.dumps(txns[:limit], ensure_ascii=False)
+        # Return both latest txns + total spent
+        return json.dumps({
+            "latest_transactions": txns[:limit],
+            "total_amount_spent_till_now": round(total_spent, 2)
+        }, ensure_ascii=False)
 
     except Exception as e:
         return json.dumps({"error": str(e)}, ensure_ascii=False)
@@ -290,6 +301,9 @@ def agent_node(state: AgentState) -> AgentState:
     system = SystemMessage(content="""
 You are a banking assistant for an Indian UPI finance app.
 Currency must always be INR (₹), never use $.
+                           
+IMPORTANT : Before answering , always call tools to fetch real context to see the total amount spent till now, nudges , budget remaining and answer
+
 
 Rules:
 - ALWAYS call tools to fetch real data before answering.
