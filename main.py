@@ -13,6 +13,8 @@ import json
 
 from agent import create_agent, chat
 from crafter import create_agent as create_crafter_agent, chat as crafter_chat
+import joblib
+import pandas as pd
 
 
 # -------------------------
@@ -101,6 +103,14 @@ class NudgeCrafterRequest(BaseModel):
     amount: float
     nudge_type: str  # e.g., "bigPayment", "monthlyBudget", "duplicate", "microSpend"
     description: Optional[str] = None
+
+
+class WeeklySpendPredictionRequest(BaseModel):
+    no_of_weeks: int
+    weeks_total_amount: float
+    weeks_micro_amount: float
+    weeks_highest_amount: float
+    weeks_top_category: str
 
 
 # -------------------------
@@ -272,6 +282,53 @@ def list_nudges(limit: int = 10, uid: str = Depends(get_uid)):
         out.append(item)
 
     return {"count": len(out), "nudges": out}
+
+
+def budget_impact_percent(predicted_weekly_amount: float, monthly_budget: float) -> tuple:
+    """Calculate estimated monthly spend and impact percentage on budget."""
+    monthly_est = predicted_weekly_amount * 4.345
+    impact_percent = (monthly_est / monthly_budget) * 100 if monthly_budget > 0 else 0
+    return monthly_est, impact_percent
+
+
+# =========================================================
+# ✅ SPENDING PREDICTION
+# =========================================================
+@app.post("/predict-weekly-spend")
+def predict_weekly_spend(payload: WeeklySpendPredictionRequest, uid: str = Depends(get_uid)):
+    try:
+        # Load pre-trained model
+        model = joblib.load("weekly_spend_model.pkl")
+        
+        # Prepare input data
+        input_data = pd.DataFrame([{
+            "no_of_weeks": payload.no_of_weeks,
+            "weeks_total_amount": payload.weeks_total_amount,
+            "weeks_micro_amount": payload.weeks_micro_amount,
+            "weeks_highest_amount": payload.weeks_highest_amount,
+            "weeks_top_category": payload.weeks_top_category
+        }])
+        
+        # Predict next week spend
+        predicted_amount = float(model.predict(input_data)[0])
+        
+        # Get user's monthly budget
+        budget_doc = db.collection("budgets").document(uid).get()
+        monthly_budget = budget_doc.to_dict().get("monthlyBudget", 0) if budget_doc.exists else 0
+        
+        # Calculate impact
+        monthly_est, impact_percent = budget_impact_percent(predicted_amount, monthly_budget)
+        
+        return {
+            "predicted_weekly_spend": round(predicted_amount, 2),
+            "estimated_monthly_spend": round(monthly_est, 2),
+            "monthly_budget": monthly_budget,
+            "budget_impact_percent": round(impact_percent, 2)
+        }
+    except FileNotFoundError:
+        raise HTTPException(status_code=500, detail="Model file not found: weekly_spend_model.pkl")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # =========================================================
