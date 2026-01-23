@@ -12,6 +12,7 @@ from firebase_admin import credentials, firestore, auth
 import json
 
 from agent import create_agent, chat
+from crafter import create_agent as create_crafter_agent, chat as crafter_chat
 
 
 # -------------------------
@@ -94,6 +95,12 @@ class NudgeCreate(BaseModel):
 
 class ChatMessage(BaseModel):
     message: str
+
+
+class NudgeCrafterRequest(BaseModel):
+    amount: float
+    nudge_type: str  # e.g., "bigPayment", "monthlyBudget", "duplicate", "microSpend"
+    description: Optional[str] = None
 
 
 # -------------------------
@@ -271,6 +278,7 @@ def list_nudges(limit: int = 10, uid: str = Depends(get_uid)):
 # ✅ CHAT / AGENT
 # =========================================================
 agent = create_agent()
+crafter_agent = create_crafter_agent()
 
 
 @app.post("/chat")
@@ -278,6 +286,22 @@ def chat_endpoint(payload: ChatMessage, uid: str = Depends(get_uid)):
     try:
         response = chat(agent, uid, payload.message)
         return {"message": response}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+
+
+
+@app.post("/craft-nudge")
+def craft_nudge(payload: NudgeCrafterRequest, uid: str = Depends(get_uid)):
+    try:
+        prompt = f"Craft a {payload.nudge_type} nudge for a payment of ₹{payload.amount}"
+        if payload.description:
+            prompt += f". Context: {payload.description}"
+        
+        message = crafter_chat(crafter_agent, uid, prompt)
+        return {"message": message}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
